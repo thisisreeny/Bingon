@@ -1,0 +1,627 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BINGO สุ่มเลข</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;600;700;900&family=Share+Tech+Mono&display=swap');
+
+  :root {
+    --bg: #0a0a14;
+    --surface: #13132a;
+    --surface2: #1c1c3a;
+    --accent: #f7c948;
+    --accent2: #ff6b6b;
+    --accent3: #4ecdc4;
+    --text: #f0eeff;
+    --muted: #8882b0;
+    --ball-size: clamp(140px, 28vw, 220px);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Prompt', sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 24px 16px 48px;
+    overflow-x: hidden;
+  }
+
+  /* Stars background */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      radial-gradient(1px 1px at 20% 30%, rgba(247,201,72,0.4) 0%, transparent 100%),
+      radial-gradient(1px 1px at 60% 15%, rgba(78,205,196,0.3) 0%, transparent 100%),
+      radial-gradient(1px 1px at 80% 70%, rgba(247,201,72,0.2) 0%, transparent 100%),
+      radial-gradient(1px 1px at 40% 80%, rgba(255,107,107,0.3) 0%, transparent 100%),
+      radial-gradient(2px 2px at 10% 60%, rgba(255,255,255,0.15) 0%, transparent 100%),
+      radial-gradient(2px 2px at 90% 40%, rgba(255,255,255,0.1) 0%, transparent 100%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .wrapper { position: relative; z-index: 1; width: 100%; max-width: 640px; }
+
+  /* Header */
+  header { text-align: center; margin-bottom: 32px; }
+  .logo {
+    font-size: clamp(2.8rem, 10vw, 4.5rem);
+    font-weight: 900;
+    letter-spacing: 0.15em;
+    background: linear-gradient(135deg, var(--accent) 0%, #ff9f43 50%, var(--accent2) 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    line-height: 1;
+  }
+  .logo-sub {
+    font-size: 0.9rem;
+    color: var(--muted);
+    letter-spacing: 0.3em;
+    text-transform: uppercase;
+    margin-top: 4px;
+  }
+
+  /* Mode toggle */
+  .mode-toggle {
+    display: flex;
+    background: var(--surface);
+    border-radius: 50px;
+    padding: 4px;
+    margin: 0 auto 28px;
+    width: fit-content;
+    border: 1px solid rgba(255,255,255,0.07);
+  }
+  .mode-btn {
+    padding: 10px 24px;
+    border-radius: 50px;
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    font-family: 'Prompt', sans-serif;
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.25s;
+    white-space: nowrap;
+  }
+  .mode-btn.active {
+    background: linear-gradient(135deg, var(--accent), #ff9f43);
+    color: #0a0a14;
+  }
+
+  /* Range inputs */
+  .range-row {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 28px;
+  }
+  .range-label { color: var(--muted); font-size: 0.8rem; font-weight: 600; letter-spacing: 0.1em; }
+  .range-input {
+    width: 90px;
+    padding: 10px 14px;
+    background: var(--surface);
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 12px;
+    color: var(--text);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 1rem;
+    text-align: center;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  .range-input:focus { border-color: var(--accent); }
+  .range-dash { color: var(--muted); font-size: 1.2rem; }
+
+  /* Ball display */
+  .ball-stage {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    margin-bottom: 32px;
+    min-height: var(--ball-size);
+  }
+
+  .ball {
+    width: var(--ball-size);
+    height: var(--ball-size);
+    border-radius: 50%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    background: radial-gradient(circle at 35% 35%, #fff8d6, var(--accent) 40%, #b8860b 100%);
+    box-shadow:
+      0 0 60px rgba(247,201,72,0.4),
+      0 0 120px rgba(247,201,72,0.15),
+      inset 0 -8px 20px rgba(0,0,0,0.3);
+    transition: transform 0.1s;
+  }
+  .ball.math {
+    background: radial-gradient(circle at 35% 35%, #d4f0ee, var(--accent3) 40%, #1a7a74 100%);
+    box-shadow:
+      0 0 60px rgba(78,205,196,0.4),
+      0 0 120px rgba(78,205,196,0.15),
+      inset 0 -8px 20px rgba(0,0,0,0.3);
+  }
+  .ball.spin {
+    animation: ballSpin 0.4s ease-out;
+  }
+  @keyframes ballSpin {
+    0% { transform: scale(0.7) rotate(-15deg); opacity: 0.5; }
+    60% { transform: scale(1.08) rotate(5deg); }
+    100% { transform: scale(1) rotate(0deg); opacity: 1; }
+  }
+
+  .ball-number {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: clamp(2.4rem, 9vw, 4rem);
+    font-weight: 900;
+    color: #1a1a0a;
+    line-height: 1;
+    text-shadow: 0 2px 4px rgba(255,255,255,0.4);
+  }
+  .ball-number.small-text {
+    font-size: clamp(0.85rem, 3vw, 1.35rem);
+    padding: 0 12px;
+    text-align: center;
+    word-break: break-all;
+  }
+  .ball-label {
+    font-size: clamp(0.55rem, 1.8vw, 0.75rem);
+    font-weight: 700;
+    color: rgba(26,26,10,0.6);
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    margin-top: 4px;
+  }
+  .ball-empty {
+    width: var(--ball-size);
+    height: var(--ball-size);
+    border-radius: 50%;
+    border: 3px dashed rgba(255,255,255,0.1);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--muted);
+    font-size: 0.85rem;
+  }
+
+  /* Answer reveal (math mode) */
+  .answer-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--surface2);
+    border: 1px solid rgba(78,205,196,0.3);
+    border-radius: 50px;
+    padding: 8px 20px;
+    margin-bottom: 24px;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 1rem;
+    color: var(--accent3);
+    min-height: 42px;
+  }
+  .answer-chip.hidden { opacity: 0; pointer-events: none; }
+  .answer-toggle {
+    background: rgba(78,205,196,0.15);
+    border: none;
+    color: var(--accent3);
+    border-radius: 50px;
+    padding: 3px 12px;
+    font-size: 0.75rem;
+    font-family: 'Prompt', sans-serif;
+    cursor: pointer;
+    font-weight: 600;
+    transition: background 0.2s;
+  }
+  .answer-toggle:hover { background: rgba(78,205,196,0.3); }
+
+  /* Buttons */
+  .btn-row {
+    display: flex;
+    gap: 12px;
+    justify-content: center;
+    flex-wrap: wrap;
+    margin-bottom: 28px;
+  }
+  .btn {
+    padding: 14px 32px;
+    border-radius: 50px;
+    border: none;
+    font-family: 'Prompt', sans-serif;
+    font-size: 1rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: transform 0.12s, box-shadow 0.2s;
+    letter-spacing: 0.05em;
+  }
+  .btn:active { transform: scale(0.96); }
+  .btn-spin {
+    background: linear-gradient(135deg, var(--accent), #ff9f43);
+    color: #0a0a14;
+    box-shadow: 0 4px 20px rgba(247,201,72,0.35);
+  }
+  .btn-spin:hover { box-shadow: 0 6px 28px rgba(247,201,72,0.5); }
+  .btn-spin:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+    box-shadow: none;
+  }
+  .btn-bingo {
+    background: linear-gradient(135deg, var(--accent2), #ee5a24);
+    color: #fff;
+    box-shadow: 0 4px 20px rgba(255,107,107,0.35);
+  }
+  .btn-bingo:hover { box-shadow: 0 6px 28px rgba(255,107,107,0.5); }
+  .btn-bingo:disabled { opacity: 0.3; cursor: not-allowed; box-shadow: none; }
+
+  /* History */
+  .history-section {
+    background: var(--surface);
+    border: 1px solid rgba(255,255,255,0.06);
+    border-radius: 20px;
+    padding: 20px;
+  }
+  .history-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 14px;
+  }
+  .history-title {
+    font-size: 0.8rem;
+    font-weight: 600;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .history-count {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.8rem;
+    color: var(--muted);
+  }
+  .history-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    max-height: 160px;
+    overflow-y: auto;
+  }
+  .history-chip {
+    background: var(--surface2);
+    border-radius: 8px;
+    padding: 5px 12px;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.82rem;
+    color: var(--text);
+    border: 1px solid rgba(255,255,255,0.06);
+  }
+  .history-chip.latest {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+  .history-empty {
+    color: var(--muted);
+    font-size: 0.85rem;
+    text-align: center;
+    padding: 12px 0;
+  }
+
+  /* Round badge */
+  .round-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: var(--surface);
+    border: 1px solid rgba(255,255,255,0.07);
+    border-radius: 50px;
+    padding: 6px 16px;
+    margin: 0 auto 20px;
+    font-size: 0.8rem;
+    color: var(--muted);
+    font-weight: 600;
+  }
+  .round-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+
+  /* Bingo celebration */
+  .bingo-flash {
+    position: fixed;
+    inset: 0;
+    background: rgba(247,201,72,0.08);
+    pointer-events: none;
+    z-index: 99;
+    animation: flash 0.5s ease-out forwards;
+  }
+  @keyframes flash {
+    0% { opacity: 1; }
+    100% { opacity: 0; }
+  }
+
+  /* Error */
+  .error-msg {
+    text-align: center;
+    color: var(--accent2);
+    font-size: 0.82rem;
+    margin-bottom: 16px;
+    min-height: 20px;
+  }
+
+  @media (max-width: 420px) {
+    .mode-btn { padding: 9px 16px; font-size: 0.78rem; }
+    .btn { padding: 12px 22px; font-size: 0.9rem; }
+  }
+</style>
+</head>
+<body>
+<div class="wrapper">
+
+  <header>
+    <div class="logo">BINGO</div>
+    <div class="logo-sub">Number Randomizer</div>
+  </header>
+
+  <!-- Mode toggle -->
+  <div class="mode-toggle">
+    <button class="mode-btn active" id="btn-mode-normal" onclick="setMode('normal')">🔢 สุ่มเลขปกติ</button>
+    <button class="mode-btn" id="btn-mode-math" onclick="setMode('math')">🧮 โจทย์คณิตศาสตร์</button>
+  </div>
+
+  <!-- Round badge -->
+  <div class="round-badge" style="display:flex;">
+    <span class="round-dot"></span>
+    <span id="round-label">รอบที่ 1</span>
+  </div>
+
+  <!-- Range inputs -->
+  <div class="range-row">
+    <span class="range-label">ตั้งแต่</span>
+    <input class="range-input" id="input-min" type="number" value="1" min="0">
+    <span class="range-dash">—</span>
+    <span class="range-label">ถึง</span>
+    <input class="range-input" id="input-max" type="number" value="75" min="1">
+  </div>
+
+  <div class="error-msg" id="error-msg"></div>
+
+  <!-- Ball stage -->
+  <div class="ball-stage" id="ball-stage">
+    <div class="ball-empty">กด "สุ่ม" เพื่อเริ่ม</div>
+  </div>
+
+  <!-- Answer chip (math mode) -->
+  <div style="text-align:center;">
+    <div class="answer-chip hidden" id="answer-chip">
+      <span id="answer-text"></span>
+      <button class="answer-toggle" onclick="toggleAnswer()">แสดงคำตอบ</button>
+    </div>
+  </div>
+
+  <!-- Buttons -->
+  <div class="btn-row">
+    <button class="btn btn-spin" id="btn-spin" onclick="spin()">🎲 สุ่ม</button>
+    <button class="btn btn-bingo" id="btn-bingo" onclick="bingo()" disabled>🎉 BINGO!</button>
+  </div>
+
+  <!-- History -->
+  <div class="history-section">
+    <div class="history-header">
+      <span class="history-title">รายการที่สุ่มแล้ว</span>
+      <span class="history-count" id="history-count">0 รายการ</span>
+    </div>
+    <div class="history-chips" id="history-chips">
+      <div class="history-empty">ยังไม่มีการสุ่ม</div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+  let mode = 'normal';
+  let round = 1;
+  let pool = [];
+  let history = [];
+  let currentAnswer = null;
+  let answerVisible = false;
+  let rangeMin = 1;
+  let rangeMax = 75;
+  let hasSpun = false;
+
+  function setMode(m) {
+    mode = m;
+    document.getElementById('btn-mode-normal').classList.toggle('active', m === 'normal');
+    document.getElementById('btn-mode-math').classList.toggle('active', m === 'math');
+    const chip = document.getElementById('answer-chip');
+    chip.classList.add('hidden');
+    // Rebuild pool only if range is valid
+    if (validateRange(false)) buildPool();
+    renderBallEmpty();
+  }
+
+  function validateRange(showError = true) {
+    const minVal = parseInt(document.getElementById('input-min').value);
+    const maxVal = parseInt(document.getElementById('input-max').value);
+    if (isNaN(minVal) || isNaN(maxVal)) {
+      if (showError) setError('กรุณากรอกตัวเลขให้ครบ');
+      return false;
+    }
+    if (minVal >= maxVal) {
+      if (showError) setError('ค่าต่ำสุดต้องน้อยกว่าค่าสูงสุด');
+      return false;
+    }
+    setError('');
+    rangeMin = minVal;
+    rangeMax = maxVal;
+    return true;
+  }
+
+  function setError(msg) {
+    document.getElementById('error-msg').textContent = msg;
+  }
+
+  function buildPool() {
+    pool = [];
+    for (let i = rangeMin; i <= rangeMax; i++) pool.push(i);
+    shuffleArray(pool);
+  }
+
+  function shuffleArray(arr) {
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+  }
+
+  function generateMathProblem(num) {
+    const ops = ['+', '-', '*', '/'];
+    const op = ops[Math.floor(Math.random() * ops.length)];
+    let a, b;
+    if (op === '+') {
+      b = Math.floor(Math.random() * Math.min(num, 20)) + 1;
+      a = num - b;
+      if (a < 0) { a = num; b = 0; } // fallback
+    } else if (op === '-') {
+      b = Math.floor(Math.random() * Math.min(num, 20)) + 1;
+      a = num + b;
+    } else if (op === '*') {
+      // Find factors
+      const factors = [];
+      for (let i = 1; i <= Math.min(num, 12); i++) {
+        if (num % i === 0 && num / i <= 99) factors.push(i);
+      }
+      if (factors.length > 1) {
+        b = factors[Math.floor(Math.random() * (factors.length - 1)) + 1];
+        a = num / b;
+      } else {
+        // No clean factor, fallback to addition
+        b = Math.floor(Math.random() * Math.min(num, 10)) + 1;
+        a = num - b;
+        return { problem: `${a} + ${b}`, answer: num };
+      }
+    } else { // division
+      b = Math.floor(Math.random() * 9) + 2;
+      a = num * b;
+    }
+    return { problem: `${a} ${op} ${b}`, answer: num };
+  }
+
+  function spin() {
+    if (!validateRange()) return;
+
+    // If first spin this round, rebuild pool with current range
+    if (!hasSpun) {
+      buildPool();
+      history = [];
+      renderHistory();
+    }
+
+    if (pool.length === 0) {
+      setError('สุ่มครบทุกเลขแล้ว กด "BINGO!" เพื่อเริ่มรอบใหม่');
+      document.getElementById('btn-bingo').disabled = false;
+      return;
+    }
+
+    hasSpun = true;
+    const num = pool.pop();
+
+    let displayText, chipText;
+    if (mode === 'math') {
+      const result = generateMathProblem(num);
+      displayText = result.problem + ' =';
+      chipText = `= ${num}`;
+      currentAnswer = num;
+      answerVisible = false;
+      const chip = document.getElementById('answer-chip');
+      chip.classList.remove('hidden');
+      document.getElementById('answer-text').textContent = '?';
+      document.querySelector('.answer-toggle').textContent = 'แสดงคำตอบ';
+    } else {
+      displayText = String(num);
+      currentAnswer = null;
+      document.getElementById('answer-chip').classList.add('hidden');
+    }
+
+    history.push(displayText);
+    renderBall(displayText, mode === 'math');
+    renderHistory();
+
+    document.getElementById('btn-bingo').disabled = false;
+
+    // All drawn
+    if (pool.length === 0) {
+      setError('สุ่มครบทุกเลขแล้ว กด "BINGO!" เพื่อเริ่มรอบใหม่');
+      document.getElementById('btn-spin').disabled = true;
+    }
+  }
+
+  function toggleAnswer() {
+    if (currentAnswer === null) return;
+    answerVisible = !answerVisible;
+    document.getElementById('answer-text').textContent = answerVisible ? `= ${currentAnswer}` : '?';
+    document.querySelector('.answer-toggle').textContent = answerVisible ? 'ซ่อน' : 'แสดงคำตอบ';
+  }
+
+  function bingo() {
+    // Flash animation
+    const flash = document.createElement('div');
+    flash.className = 'bingo-flash';
+    document.body.appendChild(flash);
+    setTimeout(() => flash.remove(), 600);
+
+    round++;
+    hasSpun = false;
+    pool = [];
+    history = [];
+    currentAnswer = null;
+
+    document.getElementById('round-label').textContent = `รอบที่ ${round}`;
+    document.getElementById('btn-bingo').disabled = true;
+    document.getElementById('btn-spin').disabled = false;
+    document.getElementById('answer-chip').classList.add('hidden');
+    setError('');
+    renderBallEmpty();
+    renderHistory();
+  }
+
+  function renderBall(text, isMath) {
+    const stage = document.getElementById('ball-stage');
+    stage.innerHTML = `
+      <div class="ball ${isMath ? 'math' : ''} spin">
+        <div class="ball-number ${isMath ? 'small-text' : ''}">${text}</div>
+        <div class="ball-label">${isMath ? 'โจทย์' : 'เลข'}</div>
+      </div>`;
+  }
+
+  function renderBallEmpty() {
+    document.getElementById('ball-stage').innerHTML = `<div class="ball-empty">กด "สุ่ม" เพื่อเริ่ม</div>`;
+  }
+
+  function renderHistory() {
+    const container = document.getElementById('history-chips');
+    document.getElementById('history-count').textContent = `${history.length} รายการ`;
+    if (history.length === 0) {
+      container.innerHTML = '<div class="history-empty">ยังไม่มีการสุ่ม</div>';
+      return;
+    }
+    container.innerHTML = [...history].reverse().map((h, i) =>
+      `<span class="history-chip ${i === 0 ? 'latest' : ''}">${h}</span>`
+    ).join('');
+  }
+
+  // Init
+  renderHistory();
+</script>
+</body>
+</html>
